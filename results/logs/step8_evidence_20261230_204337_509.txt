@@ -1,0 +1,30 @@
+Run step8_evidence_20261230_204337_509, seed 950001
+288 files, 5760 blocks. Weighted RMS in dB; score = RMS + bias penalties.
+Method              BPSK    QPSK  PCM/FM     All  Penalty   Score   Worst
+M2M4, per block    0.288   0.347   4.278   2.471      1.8   4.271    7.73
+M2M4, smoothed     0.175   0.184   4.274   2.460      1.8   4.260    7.73
+Ours, per block    0.162   0.222   0.159   0.183      0.0   0.183    0.74
+Ours, smoothed     0.061   0.077   0.062   0.067      0.0   0.067    0.39
+
+Condition           M2M4, per block   M2M4, smoothed  Ours, per block   Ours, smoothed
+no gain step                  2.425            2.412            0.175            0.063
+1 to 3 gain steps             2.487            2.476            0.186            0.068
+BPSK/QPSK, white              0.331            0.192            0.198            0.073
+BPSK/QPSK, shaped             0.305            0.164            0.190            0.065
+PCM/FM, white                 0.675            0.641            0.156            0.063
+PCM/FM, shaped                6.096            6.094            0.162            0.060
+constant link                 2.434            2.420            0.186            0.045
+ramp                          2.494            2.483            0.176            0.065
+steps                         2.487            2.477            0.187            0.084
+true 2 to 6 dB                2.312            2.293            0.216            0.080
+true above 6 dB               2.549            2.541            0.164            0.059
+
+Inside 1 sigma / 2 sigma (ideal 68.3 / 95.4%): BPSK 61.1 / 95.3, QPSK 70.6 / 94.9, PCM/FM 68.4 / 94.6, all 66.7 / 94.9
+Largest group bias: ours 0.030 dB, M2M4 smoothed 3.473 dB. Falsely flagged blocks: 0 of 5760
+Worst 5 blocks (ours, smoothed):
+  seed 950114 block 5: QPSK step, true 18.47, per block 18.44, smoothed 18.08
+  seed 950137 block 0: QPSK step, true 3.99, per block 4.27, smoothed 4.34
+  seed 950137 block 1: QPSK step, true 3.99, per block 4.10, smoothed 4.34
+  seed 950137 block 2: QPSK step, true 3.99, per block 4.61, smoothed 4.34
+  seed 950245 block 10: PCMFM step, true 3.44, per block 3.42, smoothed 3.10
+288 files: ours score 0.067 dB (BPSK 0.061, QPSK 0.077, PCM/FM 0.062), M2M4 smoothed score 4.260 dB, worst block 0.39 dB, largest group bias 0.030 dB, inside 1 sigma 66.7%

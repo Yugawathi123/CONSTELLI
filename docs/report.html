@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Blind Eb/N0 Estimator for BPSK, QPSK and PCM/FM</title>
+<style>
+@page{size:A4;margin:18mm 17mm 18mm 17mm;@bottom-right{content:counter(page);font:9pt Calibri,Arial}@bottom-left{content:"INGENIUM'27, PS-01: Blind Eb/N0 estimator";font:9pt Calibri,Arial;color:#666}}
+body{font:11pt/1.45 Calibri,Arial,sans-serif;color:#222;margin:0}
+h1{font-size:25pt;line-height:1.15;margin:0 0 4pt}h2{font-size:15.5pt;margin:20pt 0 5pt;color:#12427f;break-after:avoid}
+h3{font-size:12pt;margin:12pt 0 2pt;break-after:avoid}p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:17pt}li{margin-bottom:3pt}
+table{border-collapse:collapse;width:100%;margin:5pt 0 10pt;font-size:10pt;break-inside:avoid}th,td{border-bottom:1px solid #ccc;padding:3.5pt 6pt;text-align:left;vertical-align:top}
+th{border-bottom:1.5px solid #333}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr.us td{font-weight:bold}
+figure{margin:7pt 0 11pt;break-inside:avoid}figure img{width:100%;display:block}figcaption{font-size:9.5pt;color:#444;margin-top:3pt}
+.sub{color:#555;font-size:12pt;margin-bottom:12pt}.eq{margin:4pt 0 9pt 16pt;font-family:Cambria,serif;font-size:12pt}
+.pipe{display:flex;gap:15pt;margin:8pt 0 10pt;break-inside:avoid}.pipe div{flex:1;border:1px solid #257de0;border-radius:3pt;padding:5pt 6pt;font-size:9.3pt;line-height:1.3;position:relative}
+.pipe b{display:block;font-size:10pt}.pipe div+div::before{content:"\2192";position:absolute;left:-13.5pt;top:12pt;font-size:12pt}
+code{font-family:Consolas,monospace;font-size:9.5pt}pre{background:#f4f4f4;padding:6pt 8pt;font:9.5pt/1.4 Consolas,monospace;break-inside:avoid;margin:3pt 0 9pt}
+</style></head><body>
+<h1>Blind Eb/N0 Estimator for BPSK, QPSK and PCM/FM</h1>
+<p class="sub">INGENIUM'27, Defence track, CONSTELLI. Problem PS-01, Challenge B.<br>Software simulation in MATLAB, December 2026</p>
+
+<p>We built an estimator that reads a recorded telemetry signal and reports Eb/N0 for every block of 1,024 bits. It is not told the transmitted bits, the amplitude, the carrier offset or the timing. On 288 simulated files that we had never used for tuning, its weighted RMS error was <b>0.067 dB</b>. No bias penalty applied, and the worst of the 5,760 blocks was off by 0.39 dB.</p>
+<p>All results in this report come from simulation. We have written the code for an SDR link, but have not run it on a radio yet.</p>
+
+<h2>1. The problem</h2>
+<p>Eb/N0 compares the energy in one received bit with the noise density. During a flight test it tells the operator how much margin the link has left. A receiver in the field does not know which bits were sent, so it has to work out both the signal level and the noise level from the same mixture. That is what "blind" means here.</p>
+<p>Four things make this difficult:</p>
+<ul>
+<li><b>Short blocks.</b> With only 1,024 bits, the noise measurement itself scatters. Even with known bits, one block cannot be read better than about 0.14 to 0.25 dB.</li>
+<li><b>Gain steps.</b> The receiver gain can jump in the middle of a block. Power changes but Eb/N0 does not, so received power is a poor guide.</li>
+<li><b>Shaped noise.</b> A receiver filter can weaken the noise outside the signal band. Averaging noise over the whole recording then makes the link look better than it is.</li>
+<li><b>PCM/FM has memory.</b> Its phase carries over from one bit to the next, so bits cannot be judged one at a time.</li>
+</ul>
+
+<h2>2. The method</h2>
+<p>We work out what the clean signal must have been, subtract it, and measure what is left. What remains inside the signal band is noise.</p>
+<div class="pipe"><div><b>1. Level</b>Find gain steps and scale each side equally</div><div><b>2. Synchronise</b>Recover timing and carrier offset</div><div><b>3. Soft bits</b>EM for PSK, BCJR for PCM/FM</div><div><b>4. Subtract</b>Rebuild the signal and measure the rest</div><div><b>5. Smooth</b>Fit constant, ramp or step across 20 blocks</div><div><b>6. Check</b>Flag blocks that should not be trusted</div></div>
+
+<h3>Finding gain steps</h3>
+<p>We average the power over groups of four bits and look for the split point with the clearest change in level. The search repeats on each side of every step it finds, and also on shorter overlapping stretches so that a brief dip is not missed. Each step is then located to the sample, and every section is scaled to the same level. Eb/N0 does not depend on scale, so this removes the gain without touching the answer.</p>
+
+<h3>BPSK and QPSK: matched filter and EM</h3>
+<p>The recording passes through a root-raised-cosine filter matched to the transmitter. The strength of the filtered signal pulses at the symbol rate, and the phase of that pulsing gives the timing. Raising BPSK to the 2nd power, or QPSK to the 4th, cancels the data and leaves a single tone that gives the carrier offset.</p>
+<p>Then expectation-maximisation (EM) takes over. For each symbol we compute how likely each value is, instead of forcing a hard decision. For BPSK this soft value is</p>
+<p class="eq">s = tanh( 2A&thinsp;·&thinsp;Re(z) / N0 )</p>
+<p>where z is the received symbol after phase correction, A the signal amplitude and N0 the noise. From the soft values we update A and N0, and from those we update the soft values again, up to 60 times. Soft values matter at 2 to 6 dB, where many hard decisions would be wrong and would make the signal look stronger than it is.</p>
+
+<h3>PCM/FM: BCJR</h3>
+<p>A short non-coherent search over groups of three bits gives a first guess of timing, carrier offset and modulation index. The BCJR algorithm then weighs every possible path of bits through a grid of phase values and returns the probability of each bit. We start with spans of 32 bits, where a small frequency error does no harm, and grow to 128, 512 and 1,024 bits as the estimates improve.</p>
+<p>On each pass we rebuild the waveform from the bit probabilities, subtract it, and measure the noise within ±0.55 of the bit rate. The same pass refines the carrier, the modulation index and the pulse shape. This matters because the problem statement gives neither the index nor the transmit filter.</p>
+
+<h3>Smoothing over the file</h3>
+<p>The problem statement says the link is constant, a ramp, or changes in steps. We fit exactly those shapes to the 20 block values. Every extra piece costs a penalty, so one unlucky block does not pass for a real change. Dynamic programming finds the cheapest combination. This step takes the error from 0.183 dB per block to 0.067 dB.</p>
+
+<h3>Uncertainty and trust</h3>
+<p>Each value comes with a 1-sigma error from the theory of the measurement, plus 10% because the positions of the pieces are estimated too. A separate check looks for noise only, wrong modulation, clipping, lost samples, and strong disagreement with a second method (M2M4). Flagged blocks keep their value but get a wide error bar.</p>
+
+<h2>3. What is new in our approach</h2>
+<p>EM, BCJR and M2M4 are well-known tools and we do not claim them. Our contribution is how they are combined and what we added around them:</p>
+<ul>
+<li><b>One idea for three modulations.</b> Each one ends in the same measurement, noise left after subtracting the rebuilt signal, taken inside the signal band. Shaped noise therefore needs no special case.</li>
+<li><b>PCM/FM that adapts to the transmitter.</b> The estimator learns the modulation index and pulse shape from the signal, instead of assuming 0.7 and no filter.</li>
+<li><b>Gain steps handled inside a block.</b> This includes two opposite steps a small fraction of a block apart.</li>
+<li><b>Error bars that we tested.</b> About two thirds of the true values fall within 1 sigma, as they should.</li>
+<li><b>A reading that can say "do not trust me".</b> A wrong label or a lost signal is reported, not hidden behind a plausible number.</li>
+</ul>
+
+<h2>4. How we tested</h2>
+<p>Our generator creates all three modulations with known Eb/N0. The files cover the ranges in the problem statement: 2 to 20 dB; constant, ramp and step links; 8 and 10 samples per bit; carrier offset up to ±2% of the bit rate; roll-off 0.25 to 0.5; white and shaped noise. Each file has zero to three gain steps of 1 to 8 dB. PCM/FM files used index 0.7 with no transmit filter, or a filter at 0.7 or 1.0 times the bit rate.</p>
+<ul>
+<li>We tuned on one set of random seeds and report on another. The estimator receives only the samples and the published metadata, and an automatic test checks this.</li>
+<li>The score is the one in the problem statement. Blocks at 6 dB and below count twice, and 0.2 dB is added for each group whose mean error is beyond ±1 dB.</li>
+<li>The baseline is M2M4, the standard moment-based method. For BPSK and QPSK it gets our synchronised symbols and our smoother, so the comparison is fair to it.</li>
+</ul>
+
+<h2>5. Benchmark results</h2>
+<table><tr><th>Weighted RMS error (dB)</th><th class="n">BPSK</th><th class="n">QPSK</th><th class="n">PCM/FM</th><th class="n">All</th><th class="n">Penalty</th><th class="n">Worst block</th></tr>
+<tr><td>M2M4, per block</td><td class="n">0.288</td><td class="n">0.347</td><td class="n">4.278</td><td class="n">2.471</td><td class="n">1.8</td><td class="n">7.73</td></tr>
+<tr><td>M2M4, smoothed</td><td class="n">0.175</td><td class="n">0.184</td><td class="n">4.274</td><td class="n">2.460</td><td class="n">1.8</td><td class="n">7.73</td></tr>
+<tr><td>Ours, per block</td><td class="n">0.162</td><td class="n">0.222</td><td class="n">0.159</td><td class="n">0.183</td><td class="n">0</td><td class="n">0.74</td></tr>
+<tr class="us"><td>Ours, smoothed</td><td class="n">0.061</td><td class="n">0.077</td><td class="n">0.062</td><td class="n">0.067</td><td class="n">0</td><td class="n">0.39</td></tr></table>
+<p>The PCM/FM column needs care. Most of the M2M4 error there comes from shaped noise, which that method cannot see because it uses the unfiltered samples. The table below separates the two cases. For BPSK and QPSK, our error is about 2.5 times smaller than M2M4.</p>
+<table><tr><th>Weighted RMS error (dB), smoothed</th><th class="n">M2M4</th><th class="n">Ours</th></tr>
+<tr><td>BPSK and QPSK, white noise</td><td class="n">0.192</td><td class="n">0.073</td></tr><tr><td>BPSK and QPSK, shaped noise</td><td class="n">0.164</td><td class="n">0.065</td></tr>
+<tr><td>PCM/FM, white noise</td><td class="n">0.641</td><td class="n">0.063</td></tr><tr><td>PCM/FM, shaped noise</td><td class="n">6.094</td><td class="n">0.060</td></tr></table>
+<figure><img src="../results/plots/step8_evidence_20261230_204337_509_fig2.png"><figcaption>Figure 1. RMS error against true Eb/N0. Our per-block error lies close to the theoretical limit for one block with known bits. Smoothing goes below that line because it combines several blocks.</figcaption></figure>
+<figure><img src="../results/plots/step8_evidence_20261230_204337_509_fig1.png"><figcaption>Figure 2. Mean error against true Eb/N0, after smoothing. Our largest group bias is 0.030 dB, and the penalty starts at 1 dB. The vertical scales differ between panels.</figcaption></figure>
+<h3>By condition (ours, smoothed)</h3>
+<table><tr><th>Condition</th><th class="n">RMS (dB)</th><th>Condition</th><th class="n">RMS (dB)</th></tr>
+<tr><td>Constant link</td><td class="n">0.045</td><td>True 2 to 6 dB</td><td class="n">0.080</td></tr>
+<tr><td>Ramp</td><td class="n">0.065</td><td>True above 6 dB</td><td class="n">0.059</td></tr>
+<tr><td>Steps</td><td class="n">0.084</td><td>No gain step</td><td class="n">0.063</td></tr>
+<tr><td></td><td class="n"></td><td>1 to 3 gain steps</td><td class="n">0.068</td></tr></table>
+<p>Links that change in steps are the hardest, because a change close to the size of the noise can be placed one block early or late, or missed. Gain steps cost very little.</p>
+<h3>Are the error bars right?</h3>
+<p>The true value lies within 1 sigma for 66.7% of blocks and within 2 sigma for 94.9%. The ideal figures are 68.3% and 95.4%. By modulation, the 1-sigma figure is 61.1% for BPSK, 70.6% for QPSK and 68.4% for PCM/FM, so the BPSK bars are still slightly too narrow.</p>
+<h3>PCM/FM cross-checks</h3>
+<p>We ran our MATLAB estimator and our earlier Python version on 32 identical PCM/FM files. They agreed within 0.05 dB on 98.4% of blocks, and the largest difference was 0.146 dB. Per-block accuracy was practically the same, 0.149 dB for MATLAB and 0.148 dB for Python. We had aimed for 0.05 dB on every block, so 1.6% of them miss that aim. In a second test on 60 files, the true modulation index varied from 0.66 to 0.74. The first guess of the index was off by up to 0.044, which is only good enough as a starting point. After BCJR the largest error was 0.0012, and the smoothed Eb/N0 score on those files was 0.047 dB.</p>
+<h3>Processing time</h3>
+<p>One 20-block file took about 0.6 s for BPSK or QPSK and 6.3 s for PCM/FM (median of five files each). The test ran in MATLAB R2026b on an Intel Core i5-12450HX laptop on low battery with other programs open, so these are slow-case figures. This is offline processing of a recorded file. It is not a real-time measurement.</p>
+<figure><img src="../results/plots/dashboard_20261230_233638_151.png" style="width:92%;margin:auto"><figcaption>Figure 3. The MATLAB dashboard (simulation). A 6 dB gain step at block 8.4 moves the received power, but the Eb/N0 reading does not follow it. On this one file M2M4 scored slightly better than our method, 0.083 against 0.089 dB. Single files vary, which is why we judge on hundreds.</figcaption></figure>
+
+<h2>6. Problems we found and fixed</h2>
+<ul>
+<li><b>Two gain steps in one block.</b> In an earlier run, one QPSK block was wrong by 3.2 dB. The gain had dropped and recovered within 0.29 of a block, and the step finder saw neither change. We added the search on shorter stretches. On 120 test files with such dips, the share of steps found rose from 3% to 98%, with no false steps. We then repeated the whole benchmark on fresh seeds, and those are the results in section 5.</li>
+<li><b>PCM/FM bias at index 0.68.</b> With a transmit filter, the first index guess was slightly low and BCJR settled on a poor phase grid. Readings at 2 dB were 0.17 dB low. Checking the grid again after a few passes cut this to 0.04 dB.</li>
+<li><b>Smoother too eager.</b> It sometimes treated a single noisy block as a real step. Raising the penalty for a new piece reduced the tuning error from 0.078 to 0.067 dB for BPSK and QPSK.</li>
+<li><b>Error bars too narrow.</b> Only 64% of tuning blocks fell within 1 sigma, so we added the 10% described in section 2.</li>
+</ul>
+
+<h2>7. Assumptions and limits</h2>
+<ul>
+<li>Everything here is simulated. A real radio adds effects we have not measured, such as DC offset, phase noise and lost samples.</li>
+<li>The PCM/FM index is not given in the problem statement. We assumed 0.7 for the main benchmark and tested 0.66 to 0.74. We make no claim outside that range.</li>
+<li>The organisers' file layout has not been published to us. The program reads a JSON metadata file beside a <code>.npy</code> or raw I/Q file, and we will adapt it when we see a real one.</li>
+<li>Our six Phase 1 cases (each modulation at 4 and 14 dB) were within 0.03 dB of the target, against a limit of ±0.2 dB. They use our own bits, because we do not have the official conformance pack.</li>
+<li>If a file cannot be read, the program still writes 20 finite rows, with a placeholder of 11 dB ± 5 dB and a warning. These rows are not measurements.</li>
+</ul>
+
+<h2>8. Running it</h2>
+<p>MATLAB is enough and no toolbox is needed for the simulation. Open the project folder in MATLAB and type:</p>
+<pre>setup_paths
+ebn0Dashboard                      % interactive simulation
+test_all                           % checks every part
+run_solution('conformance')        % writes results/results.csv
+step8_evidence                     % repeats the benchmark in section 5</pre>
+
+<h2>9. Next steps</h2>
+<ol><li>Check the reader against a real sample file and the official conformance pack.</li><li>Run the SDR loopback with an ADALM-Pluto and at least 30 dB of attenuation, with receiver gain fixed.</li><li>Compare the blind reading with a known-bit measurement on the same cable link.</li></ol>
+</body></html>

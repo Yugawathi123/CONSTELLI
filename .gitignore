@@ -1,0 +1,23 @@
+# Local only
+.venv/
+__pycache__/
+*.asv
+slprj/
+backup_original/
+/ebn0_matlab/
+
+# The organisers' document, and older drafts replaced by docs/EbN0_Report.pdf
+/ps.pdf
+/FINAL_EbN0_Solution_Architecture.docx
+/docs/Design_Note.docx
+
+# Every run saves here. Only the files behind the report are kept in Git.
+/results/data/*
+/results/logs/*
+/results/plots/*
+/results/results*.csv
+!/results/*/step8_evidence_20261230_204337_509*
+!/results/plots/dashboard_20261230_233638_151.png
+
+# Private preparation
+/docs/viva_questions.md
