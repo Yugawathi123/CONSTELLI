@@ -1,0 +1,6 @@
+{
+  "sample_rate_hz": 800000,
+  "modulation": "PCM/FM",
+  "bit_rate_bps": 100000,
+  "num_samples": 163840
+}
