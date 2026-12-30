@@ -1,0 +1,7 @@
+{
+  "sample_rate_hz": 800000,
+  "modulation": "BPSK",
+  "bit_rate_bps": 100000,
+  "rolloff": 0.35,
+  "num_samples": 163840
+}
