@@ -33,6 +33,14 @@ save(fullfile(here, 'shots.mat'), 'shots');  fprintf('%s: %d frames, %.0f s\n', 
         put(W/2, 690, '  SIMULATION DEMO  ', 40, 'w', 'center', 'BackgroundColor',orange);
         emit(grab(f), "A link-quality reading made without knowing the transmitted bits", "Everything in this video is simulation. The radio hardware has not been tested yet.", 6);
 
+        rng(1);  f = page('What is Eb/N0?');  db = [15 3];  name = {'Strong link, Eb/N0 = 15 dB','Weak link, Eb/N0 = 3 dB'};  col = {green,red};
+        for i = 1:2
+            z = exp(1j*pi/4*(2*randi(4,1500,1)-1)) + sqrt(10^(-db(i)/10)/4)*(randn(1500,1)+1j*randn(1500,1));     % QPSK: Es = 2 Eb = 1
+            ax = cloud(f, [.10+(i-1)*.46 .14 .34 .68], z, col{i});  title(ax, name{i});
+        end
+        emit(grab(f), "Eb/N0 compares the energy of one bit with the noise. High: four clear points. Low: they blur and bits go wrong.", ...
+            "It tells a ground station how healthy a telemetry link is. We measure it without knowing which bits were sent.", 11);
+
         f = page('The problem');
         card(60, 'Given in the metadata', green, {'Modulation','Bit rate, 100 kbps to 1 Mbps','8 or 10 samples per bit','RRC roll-off (BPSK, QPSK)'});
         card(670, 'Not given', red, {'The transmitted bits','Amplitude','Carrier offset (up to 2%) and phase','Timing phase','PCM/FM index and pulse shape'});
@@ -152,6 +160,25 @@ save(fullfile(here, 'shots.mat'), 'shots');  fprintf('%s: %d frames, %.0f s\n', 
             put(px(1), 282+(i-1)*125, c{i,1}, 34, ink);  put(px(2), 282+(i-1)*125, sprintf('%d of %d', numel(bad), numel(q.flag)), 34, col);  put(px(3), 282+(i-1)*125, why, 30, col);
         end
         emit(grab(f), "Bad input is flagged, not reported as a good reading", "A number is still written, because a missing block costs 10 dB, but its error bar is widened to at least 3 dB.", 11);
+
+        % Innovation: one more row per frame. The checks stop the build if a saved result changes.
+        ev = fileread(fullfile(root,'results','logs','step8_evidence_20261230_204337_509.txt'));  lg = fileread(fullfile(root,'docs','experiment_log.md'));
+        assert(contains(ev,'6.094') && contains(ev,'0.060') && contains(ev,'all 66.7') && contains(ev,'0 of 5760') && contains(lg,'max 0.00115') && contains(lg,'235 of 240 after'));
+        c = {'Noise shaped by a filter','Measure noise only inside the signal band','PCM/FM error: M2M4 6.09 dB, ours 0.06 dB'; ...
+             'Unknown PCM/FM transmitter','Learn its index and pulse shape','Index error at most 0.0012 in 60 files'; ...
+             'Gain jumps inside a block','Locate each jump and level both sides','235 of 240 short gain dips found'; ...
+             'How sure is the reading?','Give an error bar with every block','66.7% inside 1 sigma, ideal is 68.3%'; ...
+             'Wrong or lost signal','Flag the block and say why','0 false flags in 5,760 good blocks'};
+        for k = 1:5
+            f = page('Our innovation');  head = {'Problem','What we added','Result in simulation'};  px = [120 620 1270];
+            for j = 1:3, put(px(j), 190, head{j}, 34, soft); end
+            for i = 1:k
+                y = 282+(i-1)*125;  rectangle('Position',[80 y-52 1760 105], 'FaceColor','w', 'EdgeColor',blue, 'LineWidth',2);
+                put(px(1), y, c{i,1}, 32, ink);  put(px(2), y, c{i,2}, 32, blue);  put(px(3), y, c{i,3}, 29, green);
+            end
+            emit(grab(f), "One method for all three modulations, built around the problems that fool simple methods", ...
+                "EM, BCJR and M2M4 are known tools. New here: how we combine them, and the five additions in this table.", 4.5 + 5*(k==5));
+        end
     end
 
     function dash(k)
@@ -187,8 +214,8 @@ save(fullfile(here, 'shots.mat'), 'shots');  fprintf('%s: %d frames, %.0f s\n', 
         log1 = liveMonitor('sim', 'QPSK', struct('bitRate',10e3, 'nReads',26, 'radio',struct('dropAt',23)));  look();  stop(tm);
         close(findall(0, 'Type','figure', 'Name','Eb/N0 link monitor'));
         fprintf('%s\n', unique(txt, 'stable'));  fprintf('known-bit difference rms %.3f dB\n', rms(log1.est(log1.flag=="")-log1.known(log1.flag==""), 'omitnan'));
-        head = "Live link monitor with a simulated radio, blocks arriving in real time";
-        base = "Blue: blind estimate. Black: reference from known bits. Slowed to 10 kbps for viewing; the real demo rate is 100 to 300 kbps.";
+        head = "Link monitor with a simulated radio, updated block by block";
+        base = "Blue: blind estimate. Black: reference from known bits. Slowed to 10 kbps so that you can follow it.";
         stop1 = {'gain step',"Transmit gain changed: signal power moves, the Eb/N0 reading holds","The monitor reports a gain step and says the link is unchanged."; ...
                  'noise fell',"The monitor says why the reading moved: here the noise fell","It compares the change in signal power with the change in Eb/N0."; ...
                  'sample-loss events: 1',"Samples were dropped on purpose: the loss counter at the top right goes to 1","The link lines up with the block edges again and the reading carries on."};
