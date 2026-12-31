@@ -3,7 +3,10 @@
 Estimates Eb/N0 for every 1,024-bit block of BPSK, QPSK and PCM/FM, without knowing the bits.
 All results so far are **simulation**. The SDR driver is written but has not been run on a real radio.
 
-![Dashboard, simulation](results/plots/dashboard_20261230_233638_151.png)
+[![Dashboard, simulation](results/plots/dashboard_20261230_233638_151.png)](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTALLI&file=dashboard/ebn0Dashboard.m)
+
+**[Open the dashboard in MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTALLI&file=dashboard/ebn0Dashboard.m)** (simulation). Sign in with a MathWorks account, then press Run.
+Code: [dashboard/ebn0Dashboard.m](dashboard/ebn0Dashboard.m)
 
 Weighted RMS error in dB on 288 unseen simulated files (5,760 blocks):
 

@@ -2,6 +2,7 @@ function makeDemoVideo(part)
 % Builds the captioned demo video docs/EbN0_Demo_Video.mp4 from the real code (simulation only).
 %   setup_paths; makeDemoVideo            everything, one part after another
 %   makeDemoVideo("dash2")                one part only, so parts can run in separate MATLAB sessions
+%                                         (dash and live alone: they show processing times)
 %   makeDemoVideo("join")                 puts the finished parts together
 % Every number on screen is computed here or read from the saved step8 evidence log.
 parts = ["theory" "dash1" "dash2" "dash3" "live" "results"];
@@ -171,7 +172,7 @@ save(fullfile(here, 'shots.mat'), 'shots');  fprintf('%s: %d frames, %.0f s\n', 
         ui.animate.Value = false;  ui.run.ButtonPushedFcn(ui.run, []);            % first call is slow, so time the second one
         ui.animate.Value = true;  count = 0;  setappdata(0, 'ebn0Shot', @shot);  ui.run.ButtonPushedFcn(ui.run, []);
         assert(count == 20 && startsWith(ui.status.Text, 'Done'), 'dashboard run failed: %s', ui.status.Text);
-        tell = ["Low Eb/N0 is the hard case, and the reading stays on the true value."  "The gain step did not move the reading. M2M4 is just as good on this easy file; the average over 288 files is shown later."  "Our reading follows the ramp. M2M4 reads too high because it counts the weaker noise outside the main band."];
+        tell = ["Low Eb/N0 is the hard case. With white noise and no gain step, M2M4 does well here too."  "The gain step did not move the reading. M2M4 is just as good on this easy file; the average over 288 files is shown later."  "Our reading follows the ramp. M2M4 reads too high because it counts the weaker noise outside the main band."];
         emit(fit(getframe(ui.fig).cdata), sprintf("Weighted RMS error: ours %s dB, M2M4 %s dB. Worst block: ours %s", ui.rms.Text, ui.base.Text, ui.worst.Text), tell(k), 9);
         function shot()
             drawnow;  count = count + 1;  sec = .5;  if count == 1, sec = 7; end
