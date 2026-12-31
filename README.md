@@ -3,10 +3,12 @@
 Estimates Eb/N0 for every 1,024-bit block of BPSK, QPSK and PCM/FM, without knowing the bits.
 All results so far are **simulation**. The SDR driver is written but has not been run on a real radio.
 
-[![Dashboard, simulation](results/plots/dashboard_20261230_233638_151.png)](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTELLI&file=dashboard/ebn0Dashboard.m)
+[![Dashboard, simulation](docs/dashboard_web.png)](https://yugawathi123.github.io/CONSTELLI/)
 
-**[Open the dashboard in MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTELLI&file=dashboard/ebn0Dashboard.m)** (simulation). Sign in with a MathWorks account, then press Run.
-Code: [dashboard/ebn0Dashboard.m](dashboard/ebn0Dashboard.m)
+**[Open the web dashboard](https://yugawathi123.github.io/CONSTELLI/)** (simulation). It replays 48 saved MATLAB runs in any browser, with no login.
+
+To run your own settings, use the MATLAB dashboard: [open it in MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTELLI&file=dashboard/ebn0Dashboard.m)
+(needs a MathWorks account, then press Run) or see [dashboard/ebn0Dashboard.m](dashboard/ebn0Dashboard.m).
 
 Weighted RMS error in dB on 288 unseen simulated files (5,760 blocks):
 
@@ -47,6 +49,7 @@ If `matlab` is not on PATH, use `& "C:\Program Files\MATLAB\R2026b\bin\matlab.ex
 | Command | What it does |
 |---|---|
 | `ebn0Dashboard` | Interactive simulation: choose a link, press Run, compare with the truth and M2M4 |
+| `exportWebDashboard` | Reruns the 48 links shown on the web dashboard (`docs/index.html`) |
 | `step8_evidence` | Final benchmark of all modulations: tables, bias and RMS curves, error-bar check |
 | `step9_timing` | Processing time per file on this PC |
 | `test_solution`, `test_dashboard` | Damaged files through `run_solution`; every dashboard button |

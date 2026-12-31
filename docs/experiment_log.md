@@ -157,3 +157,9 @@ Added automatically after each run. All results are simulation.
 - Change: findGainSteps also searches shorter overlapping stretches, after seed 930163 block 2 read 3.22 dB low
 - Random seed: 6001-6120 (step finding), 7001-7072 (Eb/N0)
 - Result: opposite gain steps 0.05 to 0.5 blocks apart found: 8 of 240 before, 235 of 240 after, 0 false steps on 120 files without gain steps. Largest per-block error in dip blocks 0.45 dB over 72 files
+
+## web_dashboard_export (manual entry)
+- Date: 2026-12-31
+- Change: 48 example links for the web dashboard, written by exportWebDashboard to docs/dashboard_data.js. No estimator change
+- Seed: 970001 to 970048, fixed in advance, one run each
+- Result: ours 0.001 to 0.147 dB weighted RMS per link, no block flagged. M2M4 was better on some easy links
