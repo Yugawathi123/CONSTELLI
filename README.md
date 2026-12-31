@@ -3,9 +3,9 @@
 Estimates Eb/N0 for every 1,024-bit block of BPSK, QPSK and PCM/FM, without knowing the bits.
 All results so far are **simulation**. The SDR driver is written but has not been run on a real radio.
 
-[![Dashboard, simulation](docs/dashboard_web.png)](https://yugawathi123.github.io/CONSTELLI/)
+[![Dashboard, simulation](docs/dashboard_web.png)](https://constelli-two.vercel.app)
 
-**[Open the web dashboard](https://yugawathi123.github.io/CONSTELLI/)** (simulation). It replays 48 saved MATLAB runs in any browser, with no login.
+**[Open the web dashboard](https://constelli-two.vercel.app)** (simulation). It replays 48 saved MATLAB runs in any browser, with no login.
 
 To run your own settings, use the MATLAB dashboard: [open it in MATLAB Online](https://matlab.mathworks.com/open/github/v1?repo=Yugawathi123/CONSTELLI&file=dashboard/ebn0Dashboard.m)
 (needs a MathWorks account, then press Run) or see [dashboard/ebn0Dashboard.m](dashboard/ebn0Dashboard.m).
